@@ -37,11 +37,16 @@ void GraphList::addUser(int id, string name)
 
 string GraphList::connect(int idA, string nameA, int idB, string nameB)
 {
-    addUser(idA, nameA);
-    addUser(idB, nameB);
-
+    if(idA == idB) return "Cannot connect a user to themselves.";
     int ai = findUser(idA);
     int bi = findUser(idB);
+    if(userCount + (ai == -1) + (bi == -1) > 50)
+        return "Social connections are full.";
+    addUser(idA, nameA);
+    addUser(idB, nameB);
+    ai = findUser(idA);
+    bi = findUser(idB);
+    if(ai == -1 || bi == -1) return "User not found.";
 
     GNode *temp = adj[ai];
     while(temp != NULL)
@@ -70,6 +75,7 @@ string GraphList::removeConnection(int idA, int idB)
     if(ai == -1 || bi == -1)
         return "One or both users not found.";
 
+    bool removed = false;
     GNode *temp = adj[ai], *prev = NULL;
     while(temp != NULL)
     {
@@ -78,6 +84,7 @@ string GraphList::removeConnection(int idA, int idB)
             if(prev == NULL) adj[ai] = temp->next;
             else             prev->next = temp->next;
             delete temp;
+            removed = true;
             break;
         }
         prev = temp;
@@ -93,12 +100,14 @@ string GraphList::removeConnection(int idA, int idB)
             if(prev == NULL) adj[bi] = temp->next;
             else             prev->next = temp->next;
             delete temp;
+            removed = true;
             break;
         }
         prev = temp;
         temp = temp->next;
     }
 
+    if(!removed) return "Connection not found.";
     return "Connection removed between " + names[ai] + " and " + names[bi] + ".";
 }
 

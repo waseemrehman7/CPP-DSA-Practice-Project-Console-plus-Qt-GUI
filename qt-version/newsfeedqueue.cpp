@@ -10,7 +10,7 @@ NewsFeedQueue::NewsFeedQueue()
 }
 
 int NewsFeedQueue::isEmpty() { return front == -1; }
-int NewsFeedQueue::isFull()  { return rear == 49; }
+int NewsFeedQueue::isFull()  { return !isEmpty() && (rear + 1) % 50 == front; }
 
 string NewsFeedQueue::enqueue(int authorId, string authorName, string content)
 {
@@ -18,7 +18,7 @@ string NewsFeedQueue::enqueue(int authorId, string authorName, string content)
 
     if(front == -1) front = 0;
 
-    rear++;
+    rear = (rear + 1) % 50;
     a[rear].authorId   = authorId;
     a[rear].authorName = authorName;
     a[rear].content    = content;
@@ -35,7 +35,7 @@ string NewsFeedQueue::dequeue()
     if(front == rear)
         front = rear = -1;
     else
-        front++;
+        front = (front + 1) % 50;
 
     return msg;
 }
@@ -51,10 +51,11 @@ string NewsFeedQueue::display()
     if(isEmpty()) return "News feed is empty.";
 
     string result = "===== News Feed =====\n";
-    for(int i = front; i <= rear; i++)
+    for(int i = front; ; i = (i + 1) % 50)
     {
         result += "[" + a[i].authorName + "]: "
                   + a[i].content + "\n";
+        if(i == rear) break;
     }
     return result;
 }

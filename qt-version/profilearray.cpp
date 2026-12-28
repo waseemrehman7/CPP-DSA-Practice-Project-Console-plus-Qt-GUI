@@ -34,7 +34,7 @@ UserProfile* ProfileArray::getProfile(int id)
     return &a[i];
 }
 
-UserProfile* ProfileArray::getAt(int i) { return &a[i]; }
+UserProfile* ProfileArray::getAt(int i) { return i >= 0 && i < size ? &a[i] : NULL; }
 
 string ProfileArray::addProfile(int id, string name, string username, int age, string picPath)
 {
