@@ -1,6 +1,20 @@
 #include<iostream>
 #include<string>
+#include<sstream>
 using namespace std;
+
+bool readInteger(int &value)
+{
+    string line;
+    while(getline(cin, line))
+    {
+        istringstream input(line);
+        char extra;
+        if((input >> value) && !(input >> extra)) return true;
+        cout << "Invalid input. Please enter a number: ";
+    }
+    return false;
+}
 
 
 // ================================================
@@ -69,10 +83,12 @@ public:
         return &a[i];
     }
 
-    UserProfile* getAt(int i) { return &a[i]; }
+    UserProfile* getAt(int i) { return i >= 0 && i < size ? &a[i] : NULL; }
 
     string addProfile(int id, string name, string username, int age)
     {
+        if(id <= 0 || age <= 0 || age > 130 || name.empty() || username.empty())
+            return "Invalid profile details.";
         if(isFull())             return "Profile list is full.";
         if(findById(id) != -1)  return "ID " + to_string(id) + " already exists.";
 
@@ -344,7 +360,7 @@ public:
     }
 
     int isEmpty() { return front == -1; }
-    int isFull()  { return rear == 49; }
+    int isFull()  { return !isEmpty() && (rear + 1) % 50 == front; }
 
     string enqueue(int authorId, string authorName, string content)
     {
@@ -352,7 +368,7 @@ public:
 
         if(front == -1) front = 0;
 
-        rear++;
+        rear = (rear + 1) % 50;
         a[rear].authorId   = authorId;
         a[rear].authorName = authorName;
         a[rear].content    = content;
@@ -369,7 +385,7 @@ public:
         if(front == rear)
             front = rear = -1;
         else
-            front++;
+            front = (front + 1) % 50;
 
         return msg;
     }
@@ -385,10 +401,11 @@ public:
         if(isEmpty()) return "News feed is empty.";
 
         string result = "\n===== News Feed =====\n";
-        for(int i = front; i <= rear; i++)
+        for(int i = front; ; i = (i + 1) % 50)
         {
             result += "  [" + a[i].authorName + "]: "
                     + a[i].content + "\n";
+            if(i == rear) break;
         }
         return result;
     }
@@ -545,11 +562,16 @@ public:
 
     string connect(int idA, string nameA, int idB, string nameB)
     {
-        addUser(idA, nameA);
-        addUser(idB, nameB);
-
+        if(idA == idB) return "Cannot connect a user to themselves.";
         int ai = findUser(idA);
         int bi = findUser(idB);
+        if(userCount + (ai == -1) + (bi == -1) > 50)
+            return "Social connections are full.";
+        addUser(idA, nameA);
+        addUser(idB, nameB);
+        ai = findUser(idA);
+        bi = findUser(idB);
+        if(ai == -1 || bi == -1) return "User not found.";
 
         GNode *temp = adj[ai];
         while(temp != NULL)
@@ -578,6 +600,7 @@ public:
         if(ai == -1 || bi == -1)
             return "One or both users not found.";
 
+        bool removed = false;
         GNode *temp = adj[ai], *prev = NULL;
         while(temp != NULL)
         {
@@ -586,6 +609,7 @@ public:
                 if(prev == NULL) adj[ai] = temp->next;
                 else             prev->next = temp->next;
                 delete temp;
+                removed = true;
                 break;
             }
             prev = temp;
@@ -601,12 +625,14 @@ public:
                 if(prev == NULL) adj[bi] = temp->next;
                 else             prev->next = temp->next;
                 delete temp;
+                removed = true;
                 break;
             }
             prev = temp;
             temp = temp->next;
         }
 
+        if(!removed) return "Connection not found.";
         return "Connection removed between " + names[ai] + " and " + names[bi] + ".";
     }
 
@@ -691,8 +717,7 @@ void profileMenu(ProfileArray &pa, Session &session)
         cout << "2. View All Users"      << endl;
         cout << "0. Back"               << endl;
         cout << "Choice: ";
-        cin  >> choice;
-        cin.ignore();
+        if(!readInteger(choice)) return;
 
         if(choice == 1)
             cout << pa.viewProfile(session.userId) << endl;
@@ -721,14 +746,13 @@ void friendsMenu(ProfileArray &pa, GraphList &gl, Session &session)
         cout << "3. View My Friends"         << endl;
         cout << "0. Back"                    << endl;
         cout << "Choice: ";
-        cin  >> choice;
-        cin.ignore();
+        if(!readInteger(choice)) return;
 
         if(choice == 1)
         {
             int fid;
             cout << "Enter friend's ID: ";
-            cin  >> fid; cin.ignore();
+            if(!readInteger(fid)) return;
 
             if(fid == session.userId)
             {
@@ -741,7 +765,9 @@ void friendsMenu(ProfileArray &pa, GraphList &gl, Session &session)
                     cout << "User ID not found." << endl;
                 else
                 {
+                    int friendIndex = pa.findById(fid);
                     cout << myList.addFriend(fid, fp->name) << endl;
+                    friendsLists[friendIndex].addFriend(session.userId, session.userName);
                     cout << gl.connect(session.userId, session.userName,
                                        fid, fp->name) << endl;
                 }
@@ -751,7 +777,7 @@ void friendsMenu(ProfileArray &pa, GraphList &gl, Session &session)
         {
             int fid;
             cout << "Enter friend's ID to remove: ";
-            cin  >> fid; cin.ignore();
+            if(!readInteger(fid)) return;
 
             UserProfile *fp = pa.getProfile(fid);
             if(fp == NULL)
@@ -759,6 +785,7 @@ void friendsMenu(ProfileArray &pa, GraphList &gl, Session &session)
             else
             {
                 cout << myList.removeFriend(fid) << endl;
+                friendsLists[pa.findById(fid)].removeFriend(session.userId);
                 cout << gl.removeConnection(session.userId, fid) << endl;
             }
         }
@@ -783,14 +810,13 @@ void chatMenu(ChatStack &cs, Session &session)
         cout << "4. View All Messages"          << endl;
         cout << "0. Back"                       << endl;
         cout << "Choice: ";
-        cin  >> choice;
-        cin.ignore();
+        if(!readInteger(choice)) return;
 
         if(choice == 1)
         {
             string text;
             cout << "Message: ";
-            getline(cin, text);
+            if(!getline(cin, text)) return;
             cout << cs.push(session.userId, session.userName, text) << endl;
         }
         else if(choice == 2)
@@ -818,14 +844,13 @@ void feedMenu(NewsFeedQueue &nq, Session &session)
         cout << "4. Remove Oldest Post"       << endl;
         cout << "0. Back"                     << endl;
         cout << "Choice: ";
-        cin  >> choice;
-        cin.ignore();
+        if(!readInteger(choice)) return;
 
         if(choice == 1)
         {
             string content;
             cout << "What's on your mind? ";
-            getline(cin, content);
+            if(!getline(cin, content)) return;
             cout << nq.enqueue(session.userId, session.userName, content) << endl;
         }
         else if(choice == 2)
@@ -852,17 +877,16 @@ void trendingMenu(BST &bst, Session &session)
         cout << "3. Search by Likes"            << endl;
         cout << "0. Back"                       << endl;
         cout << "Choice: ";
-        cin  >> choice;
-        cin.ignore();
+        if(!readInteger(choice)) return;
 
         if(choice == 1)
         {
             int    likes;
             string content;
             cout << "Likes count: ";
-            cin  >> likes; cin.ignore();
+            if(!readInteger(likes)) return;
             cout << "Post content: ";
-            getline(cin, content);
+            if(!getline(cin, content)) return;
             cout << bst.addPost(likes, content, session.userName) << endl;
         }
         else if(choice == 2)
@@ -871,7 +895,7 @@ void trendingMenu(BST &bst, Session &session)
         {
             int likes;
             cout << "Enter likes to search: ";
-            cin  >> likes; cin.ignore();
+            if(!readInteger(likes)) return;
             cout << bst.searchPost(likes) << endl;
         }
         else if(choice != 0)
@@ -890,8 +914,7 @@ void connectionsMenu(GraphList &gl)
         cout << "1. View All Connections"        << endl;
         cout << "0. Back"                        << endl;
         cout << "Choice: ";
-        cin  >> choice;
-        cin.ignore();
+        if(!readInteger(choice)) return;
 
         if(choice == 1)
             cout << gl.display() << endl;
@@ -921,8 +944,7 @@ void mainMenu(ProfileArray &pa, GraphList &gl,
         cout << "0. Logout"                         << endl;
         cout << "==============================="    << endl;
         cout << "Choice: ";
-        cin  >> choice;
-        cin.ignore();
+        if(!readInteger(choice)) return;
 
         if     (choice == 1) profileMenu(pa, session);
         else if(choice == 2) friendsMenu(pa, gl, session);
@@ -1021,52 +1043,13 @@ int main()
         cout << "===============================" << endl;
         cout << "Choice: ";
 
-        // safe integer input
-        string input;
-        getline(cin, input);
-
-        // check if input is a valid number
-        int valid = 1;
-        for(int i = 0; i < (int)input.size(); i++)
-        {
-            if(input[i] < '0' || input[i] > '9')
-            {
-                valid = 0;
-                break;
-            }
-        }
-
-        if(!valid || input.empty())
-        {
-            cout << "Invalid input. Please enter a number." << endl;
-            continue;
-        }
-
-        choice = stoi(input);
+        if(!readInteger(choice)) break;
 
         if(choice == 1)
         {
             cout << "Enter your ID: ";
-            string idInput;
-            getline(cin, idInput);
-
-            int validId = 1;
-            for(int i = 0; i < (int)idInput.size(); i++)
-            {
-                if(idInput[i] < '0' || idInput[i] > '9')
-                {
-                    validId = 0;
-                    break;
-                }
-            }
-
-            if(!validId || idInput.empty())
-            {
-                cout << "Invalid ID. Please enter a correct numeric ID." << endl;
-                continue;
-            }
-
-            int id = stoi(idInput);
+            int id;
+            if(!readInteger(id)) break;
             UserProfile *p = pa.getProfile(id);
 
             if(p == NULL)
@@ -1083,13 +1066,18 @@ int main()
             int    id, age;
             string name, username;
 
-            cout << "Enter ID: ";       cin >> id;       cin.ignore();
-            cout << "Enter Name: ";     getline(cin, name);
-            cout << "Enter Username: "; getline(cin, username);
-            cout << "Enter Age: ";      cin >> age;      cin.ignore();
+            cout << "Enter ID: ";
+            if(!readInteger(id)) break;
+            cout << "Enter Name: ";
+            if(!getline(cin, name)) break;
+            cout << "Enter Username: ";
+            if(!getline(cin, username)) break;
+            cout << "Enter Age: ";
+            if(!readInteger(age)) break;
 
-            cout << pa.addProfile(id, name, username, age) << endl;
-            gl.addUser(id, name);
+            string result = pa.addProfile(id, name, username, age);
+            cout << result << endl;
+            if(result.find("Account created:") == 0) gl.addUser(id, name);
         }
         else if(choice == 3)
             cout << pa.display() << endl;
