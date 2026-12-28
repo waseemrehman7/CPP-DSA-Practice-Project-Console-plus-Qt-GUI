@@ -1,14 +1,17 @@
-# Qt build files
+# Qt and CMake build files
+build/
 build-*/
 CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake
 Makefile
 
-# compiled files
+# Compiled files and application bundles
+/social-network-console
 *.o
 *.obj
 *.exe
+*.app/
 
 # Qt user files
 *.user
